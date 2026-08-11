@@ -34,6 +34,24 @@ create policy "acceso_compartido_entries"
   using (true)
   with check (true);
 
+-- 3b) Encabezado por día (tema del día) ----------------------
+create table if not exists public.day_notes (
+  date        date primary key,
+  header      text not null default '',
+  updated_at  timestamptz not null default now()
+);
+
+alter publication supabase_realtime add table public.day_notes;
+
+alter table public.day_notes enable row level security;
+
+drop policy if exists "acceso_compartido_day_notes" on public.day_notes;
+create policy "acceso_compartido_day_notes"
+  on public.day_notes for all
+  to anon
+  using (true)
+  with check (true);
+
 -- 4) Storage — bucket público para las fotos -----------------
 insert into storage.buckets (id, name, public)
 values ('fotos', 'fotos', true)

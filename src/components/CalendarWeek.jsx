@@ -1,7 +1,15 @@
 import { diasDeSemana, claveFecha, hoyClave, nombresDias } from '../lib/dates'
 import EntryChip from './EntryChip'
 
-export default function CalendarWeek({ fechaRef, entriesPorDia, seleccionadaId, onSeleccionar, onAgregar }) {
+export default function CalendarWeek({
+  fechaRef,
+  entriesPorDia,
+  notas = {},
+  onNota,
+  seleccionadaId,
+  onSeleccionar,
+  onAgregar,
+}) {
   const dias = diasDeSemana(fechaRef)
   const hoy = hoyClave()
 
@@ -17,6 +25,13 @@ export default function CalendarWeek({ fechaRef, entriesPorDia, seleccionadaId, 
               <span className="dia-nombre">{nombresDias[i]}</span>
               <span className="dia-num">{fecha.getDate()}</span>
             </div>
+            <textarea
+              className="dia-encabezado"
+              rows={1}
+              placeholder="Tema del día…"
+              value={notas[clave] || ''}
+              onChange={(e) => onNota(clave, e.target.value)}
+            />
             <div className="dia-body">
               {entries.map((e) => (
                 <EntryChip

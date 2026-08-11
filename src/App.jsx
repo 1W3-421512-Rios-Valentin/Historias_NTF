@@ -7,6 +7,9 @@ import {
   borrarEntrada,
   suscribirCambios,
   desdeFila,
+  obtenerNotas,
+  guardarNota,
+  suscribirNotas,
 } from './lib/db'
 import {
   sumarDias,
@@ -32,8 +35,10 @@ export default function App() {
   const [fechaRef, setFechaRef] = useState(() => new Date())
   const [seleccionadaId, setSeleccionadaId] = useState(null)
   const [cuenta, setCuenta] = useState(() => localStorage.getItem(CLAVE_CUENTA) || '')
+  const [notas, setNotas] = useState({}) // { 'YYYY-MM-DD': 'encabezado' }
   const importRef = useRef(null)
   const timers = useRef({}) // debounce de guardado por entrada
+  const timersNotas = useRef({}) // debounce de guardado por encabezado
 
   // Carga inicial + suscripción en tiempo real.
   useEffect(() => {
@@ -52,6 +57,26 @@ export default function App() {
         console.error(e)
         if (vivo) setEstadoCarga('error')
       })
+
+    // Encabezados por día. Si la tabla todavía no existe (migración sin correr),
+    // no rompemos la app: simplemente no hay encabezados.
+    obtenerNotas()
+      .then((mapa) => vivo && setNotas(mapa))
+      .catch((e) => console.warn('day_notes no disponible todavía', e))
+
+    const desuscribirNotas = suscribirNotas((payload) => {
+      const { eventType, new: fila, old } = payload
+      if (eventType === 'DELETE') {
+        setNotas((prev) => {
+          const copia = { ...prev }
+          delete copia[old.date]
+          return copia
+        })
+        return
+      }
+      if (timersNotas.current[fila.date]) return
+      setNotas((prev) => ({ ...prev, [fila.date]: fila.header || '' }))
+    })
 
     const desuscribir = suscribirCambios((payload) => {
       const { eventType, new: fila, old } = payload
@@ -72,6 +97,7 @@ export default function App() {
     return () => {
       vivo = false
       desuscribir()
+      desuscribirNotas()
     }
   }, [])
 
@@ -126,6 +152,18 @@ export default function App() {
     } catch (e) {
       console.error('No se pudo eliminar', e)
     }
+  }
+
+  function actualizarNota(fechaClave, texto) {
+    setNotas((prev) => ({ ...prev, [fechaClave]: texto }))
+    clearTimeout(timersNotas.current[fechaClave])
+    timersNotas.current[fechaClave] = setTimeout(() => {
+      guardarNota(fechaClave, texto)
+        .catch((e) => console.error('No se pudo guardar el encabezado', e))
+        .finally(() => {
+          delete timersNotas.current[fechaClave]
+        })
+    }, 500)
   }
 
   function navegar(dir) {
@@ -264,6 +302,8 @@ export default function App() {
             <CalendarWeek
               fechaRef={fechaRef}
               entriesPorDia={entriesPorDia}
+              notas={notas}
+              onNota={actualizarNota}
               seleccionadaId={seleccionadaId}
               onSeleccionar={setSeleccionadaId}
               onAgregar={agregarEntrada}
@@ -295,6 +335,7 @@ export default function App() {
         cuenta={cuenta}
         dias={diasImpresion}
         entriesPorDia={entriesPorDia}
+        notas={notas}
       />
     </div>
   )

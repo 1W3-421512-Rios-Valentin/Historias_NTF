@@ -3,7 +3,7 @@ import { etiquetaDiaLargo, desdeClave } from '../lib/dates'
 
 // Vista limpia para exportar a PDF (vía "Imprimir → Guardar como PDF").
 // Recibe los días a mostrar y sus entradas.
-export default function PrintView({ titulo, cuenta, dias, entriesPorDia }) {
+export default function PrintView({ titulo, cuenta, dias, entriesPorDia, notas = {} }) {
   return (
     <div className="print-view">
       <div className="print-header">
@@ -13,13 +13,15 @@ export default function PrintView({ titulo, cuenta, dias, entriesPorDia }) {
 
       {dias.map((fecha) => {
         const clave = typeof fecha === 'string' ? fecha : null
+        const claveReal = clave || fecha.toISOString().slice(0, 10)
         const f = clave ? desdeClave(clave) : fecha
-        const key = clave || f.toISOString()
-        const entries = entriesPorDia[clave || f.toISOString().slice(0, 10)] || []
-        if (entries.length === 0) return null
+        const entries = entriesPorDia[claveReal] || []
+        const encabezado = notas[claveReal]
+        if (entries.length === 0 && !encabezado) return null
         return (
-          <div className="print-dia" key={key}>
+          <div className="print-dia" key={claveReal}>
             <h2>{etiquetaDiaLargo(f)}</h2>
+            {encabezado && <p className="print-encabezado">{encabezado}</p>}
             {entries.map((e) => (
               <div className="print-entry" key={e.id}>
                 <div className="print-entry-meta">

@@ -62,6 +62,32 @@ export async function subirFoto(entryId, file) {
   return data.publicUrl
 }
 
+// --- Encabezados por día (tabla day_notes) ---
+
+// Devuelve un objeto { 'YYYY-MM-DD': 'texto', ... }
+export async function obtenerNotas() {
+  const { data, error } = await supabase.from('day_notes').select('date, header')
+  if (error) throw error
+  const mapa = {}
+  for (const r of data || []) mapa[r.date] = r.header || ''
+  return mapa
+}
+
+export async function guardarNota(date, header) {
+  const { error } = await supabase
+    .from('day_notes')
+    .upsert({ date, header, updated_at: new Date().toISOString() })
+  if (error) throw error
+}
+
+export function suscribirNotas(onCambio) {
+  const canal = supabase
+    .channel('day-notes-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'day_notes' }, onCambio)
+    .subscribe()
+  return () => supabase.removeChannel(canal)
+}
+
 // Se suscribe a los cambios en tiempo real. `onCambio` recibe el payload crudo.
 // Devuelve una función para desuscribirse.
 export function suscribirCambios(onCambio) {
